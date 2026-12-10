@@ -111,15 +111,21 @@ function metricIcon(key) {
   return `<svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[key]}</svg>`;
 }
 
-function metricRows(metrics, highlights = []) {
-  const entries = Object.entries(metricLabels);
-  entries.sort(([a], [b]) => {
-    const rank = key => highlights.includes(key) ? highlights.indexOf(key) : highlights.length + Object.keys(metricLabels).indexOf(key);
-    return rank(a) - rank(b);
-  });
-  return entries
-    .filter(([key]) => knownNumber(metrics[key]))
-    .map(([key, label]) => `<div data-metric="${key}"${highlights.includes(key) ? ' data-highlight' : ""}><dt>${metricIcon(key)}${label}</dt><dd class="metric-value">${numberFormat.format(metrics[key])}</dd></div>`).join("");
+// Threads-style post footer: likes, replies and reposts as an icon row; date, views and quotes on the meta line.
+function postFooter(post) {
+  const metrics = post.metrics ?? {};
+  const highlights = post.highlights ?? [];
+  const mark = key => `data-metric="${key}"${highlights.includes(key) ? " data-highlight" : ""}`;
+  const format = key => numberFormat.format(metrics[key]);
+  const actionKeys = ["likes", "replies", "reposts"].filter(key => knownNumber(metrics[key]));
+  const label = actionKeys.map(key => `${metricLabels[key]} ${format(key)}`).join("、");
+  const actions = actionKeys.length ? `<div class="tpost-actions" aria-label="互動數據：${label}">${actionKeys.map(key =>
+    `<span class="tact" ${mark(key)}>${metricIcon(key)}<span class="metric-value">${format(key)}</span></span>`).join("")}</div>` : "";
+  const meta = [];
+  if (post.date) meta.push(`<time>${escapeHtml(post.date)}</time>`);
+  if (knownNumber(metrics.views)) meta.push(`<span ${mark("views")}>${highlights.includes("views") ? metricIcon("views") : ""}<b class="metric-value">${format("views")}</b> 次瀏覽</span>`);
+  if (knownNumber(metrics.quotes)) meta.push(`<span ${mark("quotes")}>${highlights.includes("quotes") ? metricIcon("quotes") : ""}引用 <b class="metric-value">${format("quotes")}</b> 次</span>`);
+  return actions + (meta.length ? `<div class="tpost-meta">${meta.join("")}</div>` : "");
 }
 
 function shareCaption() {
@@ -194,15 +200,14 @@ function render(data) {
   for (const post of recap.featuredPosts) {
     sections.push(page(post.title, `${post.reason ? `<p class="post-summary">${escapeHtml(post.reason)}</p>` : ""}<article class="tpost">
       <header class="tpost-head">
+      <div class="avatar" aria-hidden="true">${escapeHtml([...recap.profile.name.trim()][0] ?? "")}</div>
       <div>
       <div class="tname">${name}</div>
-      <div class="thandle">${handle}</div>
+      <div class="thandle">${escapeHtml((recap.profile.handle ?? "").replace(/^@/, ""))}</div>
       </div>
       </header>
       <p class="tpost-body">${escapeHtml(post.text)}</p>
-      <dl class="post-metrics">${metricRows(post.metrics ?? {}, post.highlights ?? [])}</dl>${post.date ? `<div class="tpost-meta">
-      <time>${escapeHtml(post.date)}</time>
-      </div>` : ""}</article>`));
+      ${postFooter(post)}</article>`));
   }
   if (recap.moments.length || recap.observation) {
     const moments = recap.moments.map(moment => `<div class="tl"><time>${escapeHtml(moment.date)}</time><p><b>${escapeHtml(moment.title)}</b>${moment.detail ? `<br>${escapeHtml(moment.detail)}` : ""}</p></div>`).join("");

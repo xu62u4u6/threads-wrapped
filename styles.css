@@ -156,10 +156,6 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .import-control input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .import-control:focus-within{outline:3px solid var(--ink);outline-offset:2px;border-radius:4px}
 #loadStatus{padding:24px 16px}
-.post-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0 0}
-.post-metrics div{min-width:0}
-.post-metrics dt{font-size:12px;color:var(--muted)}
-.post-metrics dd{font-size:17px;font-weight:700;margin:0;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .bar-lab{white-space:nowrap}
 .aud{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 #toast{width:max-content;max-width:calc(100vw - 32px);white-space:normal;text-align:center;border-radius:12px}
@@ -168,7 +164,6 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .metric-icon{display:inline-block;width:20px;height:20px;flex:none;vertical-align:middle;transform-origin:center;overflow:visible}
 .metric-icon g{transform-box:fill-box;transform-origin:center}
 .metric-value{display:inline-block;transform-origin:left center}
-.post-metrics dt{display:flex;align-items:center;gap:6px}
 [data-highlight]{color:var(--ink)}
 [data-highlight] dt{color:inherit;font-weight:700}
 [data-highlight][data-metric="likes"]{color:var(--metric-like)}
@@ -184,3 +179,11 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .stat,.panel,.chart-wrap,.tpost,.timeline,.nav-btn,.btn{border-color:transparent;-webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%)}
 /* Square corners throughout. */
 *,*::before,*::after{border-radius:0!important}
+/* Threads-style post card. The avatar stays round like a profile photo. */
+.avatar{width:40px;height:40px;border-radius:50%!important;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:900;font-size:17px;flex:none}
+.tpost-actions{display:flex;align-items:center;gap:2px;margin-top:10px}
+.tact{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;color:var(--ink-2);font-variant-numeric:tabular-nums;padding:6px 14px 6px 0}
+.tact .metric-icon{width:21px;height:21px}
+.tpost-meta b{color:var(--ink-2);font-weight:600}
+.tpost-meta [data-metric]{display:inline-flex;align-items:center;gap:6px}
+.tpost-meta [data-highlight] b{color:inherit}
