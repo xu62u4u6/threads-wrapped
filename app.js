@@ -445,7 +445,11 @@ function makeNebula(width, height, seed) {
       const cloud = fbm(noise, px + 1.8 * warpX, py + 1.8 * warpY);
       const lane = fbm(noise, px * 2.4 + 5.2, py * 2.4 + 1.3);
       const offset = (y - h * (1.05 - .5 * (x / w + .1) / 1.15)) / (h * .32);
-      const density = smoothstep(.3, .78, cloud) * Math.exp(-offset * offset) * (1 - .6 * smoothstep(.5, .72, lane));
+      // Like recap's safeMask: the central oval where content sits keeps only a trace of nebula.
+      const oval = Math.hypot((x / w - .5) / .45, (y / h - .42) / .4);
+      const safe = .3 + .7 * smoothstep(.55, 1.1, oval);
+      // A higher threshold and a contrast curve send faint haze back to true black.
+      const density = smoothstep(.4, .82, cloud) ** 1.3 * Math.exp(-offset * offset) * (1 - .6 * smoothstep(.5, .72, lane)) * safe;
       const tint = smoothstep(.3, .7, fbm(noise, px * .6 + 11, py * .6 + 4));
       const core = density ** 3 * .5;
       const grain = (random() - .5) * density;

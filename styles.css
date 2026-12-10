@@ -13,7 +13,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
   @media (prefers-reduced-motion: reduce){*,body::after{animation:none!important;transition:none!important}}
   /* Starfield canvas sits behind everything; the grain layer adds a frosted film texture above it. */
   #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
-  body::after{content:"";position:fixed;inset:-96px;z-index:1;pointer-events:none;opacity:.11;animation:grain-drift 47s ease-in-out infinite alternate;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+  body::after{content:"";position:fixed;inset:-96px;z-index:1;pointer-events:none;opacity:.11;animation:grain-drift 47s ease-in-out infinite alternate;-webkit-mask-image:linear-gradient(to top,#000 0%,#000 22%,rgba(0,0,0,.3) 62%,rgba(0,0,0,.12) 100%);mask-image:linear-gradient(to top,#000 0%,#000 22%,rgba(0,0,0,.3) 62%,rgba(0,0,0,.12) 100%);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
   @keyframes grain-drift{to{transform:translate(72px,-54px)}}
   .deck{position:relative;z-index:2}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
@@ -181,8 +181,6 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 [data-motion-style="off"] *,[data-motion-style="off"] body::after{animation:none!important;transition:none!important}
 @media(prefers-reduced-motion:reduce){.motion-pending{opacity:1}}
 /* Dark frosted glass: blur the sky behind content instead of outlining it. */
-.nav-btn,.btn{border-color:transparent;-webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%)}
-/* Content boxes: heavier blur, a faint diagonal sheen, fine grain in the glass, and an inner rim of light
-   where the edge catches the nebula. The rim is a shadow, not a border. */
-.stat,.panel,.chart-wrap,.tpost,.timeline{border-color:transparent;border-radius:6px;background:linear-gradient(135deg,rgba(255,255,255,.075),rgba(255,255,255,.015) 38%,rgba(255,255,255,0) 62%,rgba(150,140,255,.04)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),var(--card);background-size:auto,140px 140px,auto;box-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 0 28px rgba(150,140,255,.06),0 10px 30px rgba(0,0,0,.25);-webkit-backdrop-filter:blur(22px) saturate(145%) brightness(1.08);backdrop-filter:blur(22px) saturate(145%) brightness(1.08)}
-.share-actions .btn:not(.primary){-webkit-backdrop-filter:none;backdrop-filter:none}
+.stat,.panel,.chart-wrap,.tpost,.timeline,.nav-btn,.btn{border-color:transparent;-webkit-backdrop-filter:blur(16px) saturate(120%);backdrop-filter:blur(16px) saturate(120%)}
+/* Square corners throughout. */
+*,*::before,*::after{border-radius:0!important}
