@@ -1,27 +1,20 @@
 button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2rem}
   :root{
-    --bg:#ffffff; --bg-soft:#f5f5f4; --card:#ffffff; --line:#e7e5e4;
-    --ink:#0c0a09; --ink-2:#44403c; --muted:#78716c;
-    --accent:#0c0a09; --accent-ink:#ffffff;
-    --bar:#0c0a09; --bar-soft:#d6d3d1;
-    --gold:#b45309; --gold-bg:#fef3c7;
-    --chip:#f5f5f4;
-    color-scheme:light;
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#0a0a0a; --bg-soft:#171717; --card:#141414; --line:#262626;
-      --ink:#fafaf9; --ink-2:#d6d3d1; --muted:#a8a29e;
-      --accent:#fafaf9; --accent-ink:#0a0a0a;
-      --bar:#fafaf9; --bar-soft:#404040;
-      --gold:#fbbf24; --gold-bg:#292018;
-      --chip:#1c1c1c;
-      color-scheme:dark;
-    }
+    --bg:#05060c; --bg-soft:rgba(255,255,255,.06); --card:rgba(14,16,26,.72); --line:rgba(255,255,255,.12);
+    --ink:#f5f5f7; --ink-2:#d3d5de; --muted:#9ea2b3;
+    --accent:#f5f5f7; --accent-ink:#05060c;
+    --bar:#f5f5f7; --bar-soft:rgba(255,255,255,.18);
+    --gold:#fbbf24; --gold-bg:#292018;
+    --chip:rgba(255,255,255,.08);
+    color-scheme:dark;
   }
   *{box-sizing:border-box}
   html,body{height:100%;overflow-x:clip}
   @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+  /* Starfield canvas sits behind everything; the grain layer adds a frosted film texture above it. */
+  #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none}
+  body::after{content:"";position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.13;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")}
+  .deck{position:relative;z-index:2}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.6;-webkit-font-smoothing:antialiased}
   a{color:inherit}
   button{font:inherit}
@@ -43,13 +36,13 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 
   .stage{position:relative;flex:1;min-height:0;overflow:hidden}
   .page{padding:22px 16px 36px;border-bottom:1px solid var(--line)}
-  .js .page{position:absolute;inset:0;overflow-y:auto;border-bottom:0;padding:22px 16px 40px;background:var(--bg);visibility:hidden;transform:translateX(30px);transition:transform .45s cubic-bezier(.22,.61,.36,1),visibility 0s linear .45s;pointer-events:none;-webkit-overflow-scrolling:touch}
+  .js .page{position:absolute;inset:0;overflow-y:auto;border-bottom:0;padding:22px 16px 40px;background:transparent;opacity:0;visibility:hidden;transform:translateX(30px);transition:transform .45s cubic-bezier(.22,.61,.36,1),opacity .25s ease,visibility 0s linear .45s;pointer-events:none;-webkit-overflow-scrolling:touch}
   .js .page.before{transform:translateX(-30px)}
-  .js .page.active{visibility:visible;transform:none;pointer-events:auto;z-index:2;transition:transform .45s cubic-bezier(.22,.61,.36,1)}
+  .js .page.active{opacity:1;visibility:visible;transform:none;pointer-events:auto;z-index:2;transition:transform .45s cubic-bezier(.22,.61,.36,1),opacity .35s ease .1s}
   @media(min-width:761px){.js .page{padding:34px 48px 48px}.page{padding:34px 48px 48px}}
 
   /* Bottom navigation */
-  .deck-nav{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;padding-bottom:max(env(safe-area-inset-bottom,0px),10px);border-top:1px solid var(--line);background:var(--bg)}
+  .deck-nav{flex:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;padding-bottom:max(env(safe-area-inset-bottom,0px),10px);border-top:1px solid var(--line);background:transparent}
   @media(min-width:761px){.deck-nav{padding-left:32px;padding-right:32px}}
   .nav-btn{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;min-height:48px;padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   @media(max-width:560px) and (max-height:740px){
@@ -141,7 +134,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
   /* Share */
   .share-content{width:100%;max-width:360px;margin:0 auto;text-align:center}
   .share-content h2{margin-bottom:18px}
-  .share-card{display:block;width:clamp(160px,calc((100dvh - 420px)*.8),300px);max-width:100%;height:auto;aspect-ratio:4/5;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#0c0a09}
+  .share-card{display:block;width:clamp(160px,calc((100dvh - 420px)*.8),300px);max-width:100%;height:auto;aspect-ratio:4/5;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#05060c}
   .share-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:320px;margin:16px auto 0}
   .share-actions .btn{padding:10px 12px}
   .share-actions .btn:not(.primary){border-color:transparent;background:transparent;text-decoration:underline;text-underline-offset:4px}
@@ -170,8 +163,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .aud{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 #toast{width:max-content;max-width:calc(100vw - 32px);white-space:normal;text-align:center;border-radius:12px}
 /* Content-led motion; static highlights also work with motion disabled. */
-:root{--metric-like:#be123c;--metric-repost:#047857;--metric-view:#1d4ed8}
-@media(prefers-color-scheme:dark){:root{--metric-like:#fb7185;--metric-repost:#6ee7b7;--metric-view:#93c5fd}}
+:root{--metric-like:#fb7185;--metric-repost:#6ee7b7;--metric-view:#93c5fd}
 .metric-icon{display:inline-block;width:20px;height:20px;flex:none;vertical-align:middle;transform-origin:center;overflow:visible}
 .metric-icon g{transform-box:fill-box;transform-origin:center}
 .metric-value{display:inline-block;transform-origin:left center}

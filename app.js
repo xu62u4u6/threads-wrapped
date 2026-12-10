@@ -305,11 +305,104 @@ async function copySummary() {
   }
 }
 
+// Same seed gives the same sky, so the background and the share card stay stable.
+function seededRandom(seed) {
+  return () => {
+    seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+function makeStars(width, height, seed) {
+  const random = seededRandom(seed);
+  return Array.from({length: Math.round(width * height / 4200)}, () => {
+    const bright = random() < .07;
+    return {
+      x: random() * width, y: random() * height,
+      r: bright ? 1.1 + random() * .9 : .3 + random() * .7,
+      base: bright ? .75 + random() * .25 : .2 + random() * .55,
+      speed: .5 + random() * 1.5, phase: random() * Math.PI * 2, bright
+    };
+  });
+}
+
+// time === null draws a still sky (reduced motion and the share card).
+function drawStars(context, stars, time, scale) {
+  context.fillStyle = "#fff";
+  context.strokeStyle = "#fff";
+  for (const star of stars) {
+    const twinkle = time === null ? 1 : .5 + .5 * Math.sin(time * star.speed + star.phase);
+    const radius = star.r * scale;
+    context.globalAlpha = star.base * (star.bright ? .55 + .45 * twinkle : .35 + .65 * twinkle);
+    context.beginPath();
+    context.arc(star.x, star.y, radius, 0, Math.PI * 2);
+    context.fill();
+    if (!star.bright || twinkle < .55) continue;
+    // Bright stars flare into a thin cross when they peak.
+    const flare = radius * 7 * (twinkle - .55) / .45 + radius * 2;
+    context.globalAlpha *= .6;
+    context.lineWidth = scale * .6;
+    context.beginPath();
+    context.moveTo(star.x - flare, star.y);
+    context.lineTo(star.x + flare, star.y);
+    context.moveTo(star.x, star.y - flare);
+    context.lineTo(star.x, star.y + flare);
+    context.stroke();
+  }
+  context.globalAlpha = 1;
+}
+
+function addGrain(context, width, height, amount) {
+  const image = context.getImageData(0, 0, width, height);
+  const pixels = image.data;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const noise = (Math.random() - .5) * amount;
+    pixels[i] += noise;
+    pixels[i + 1] += noise;
+    pixels[i + 2] += noise;
+  }
+  context.putImageData(image, 0, 0);
+}
+
+function startSky() {
+  const canvas = document.getElementById("sky");
+  const context = canvas.getContext("2d");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let stars = [];
+  let lastFrame = 0;
+  let stillDrawn = false;
+  function resize() {
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = innerWidth * ratio;
+    canvas.height = innerHeight * ratio;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    stars = makeStars(innerWidth, innerHeight, 2026);
+    stillDrawn = false;
+  }
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const still = reduced.matches || document.documentElement.dataset.motionStyle === "off";
+    if (still ? stillDrawn : now - lastFrame < 33) return;
+    lastFrame = now;
+    stillDrawn = still;
+    context.clearRect(0, 0, innerWidth, innerHeight);
+    drawStars(context, stars, still ? null : now / 1000, 1);
+  }
+  addEventListener("resize", resize);
+  reduced.addEventListener("change", () => { stillDrawn = false; });
+  resize();
+  requestAnimationFrame(frame);
+}
+
 function renderCard() {
   const canvas = document.getElementById("sharePreview");
   const context = canvas.getContext("2d");
-  context.fillStyle = "#0c0a09";
+  context.fillStyle = "#05060c";
   context.fillRect(0, 0, canvas.width, canvas.height);
+  drawStars(context, makeStars(canvas.width / 2.5, canvas.height / 2.5, 2026).map(star => ({...star, x: star.x * 2.5, y: star.y * 2.5})), null, 2.5);
+  addGrain(context, canvas.width, canvas.height, 18);
   context.fillStyle = "#a8a29e";
   context.font = '700 34px system-ui, sans-serif';
   context.fillText(recap.sample ? "Threads Wrapped · 示範資料" : "Threads 年度回顧", 90, 150, 900);
@@ -401,6 +494,8 @@ document.getElementById("dataFile").addEventListener("change", async event => {
   }
   event.target.value = "";
 });
+
+startSky();
 
 fetch("data.example.json", {cache: "no-cache"}).then(response => {
   if (!response.ok) throw new Error("示範資料讀取失敗。");
