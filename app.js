@@ -11,7 +11,8 @@ const metricLabels = {views: "瀏覽", likes: "讚", replies: "回覆", reposts:
 let recap;
 let pages = [];
 let current = 0;
-let noteObserver;
+let motion;
+let shareFile;
 let toastTimer;
 let touchStart;
 
@@ -32,6 +33,17 @@ function validateData(data) {
   if (data.sample != null && typeof data.sample !== "boolean") throw new Error("sample 須為 true 或 false。");
   for (const key of ["coverLine", "observation"]) {
     if (data[key] != null && typeof data[key] !== "string") throw new Error(`${key} 須為文字。`);
+  }
+  for (const key of ["shareCaption", "shareHint"]) {
+    if (data[key] != null && typeof data[key] !== "string") throw new Error(`${key} 須為文字。`);
+  }
+  if (data.motion != null) {
+    if (typeof data.motion !== "object" || Array.isArray(data.motion)) throw new Error("motion 須為物件。");
+    if (data.motion.style !== undefined && !["playful", "calm", "off"].includes(data.motion.style)) throw new Error("motion.style 請填 playful、calm 或 off。");
+    for (const [key, minimum, maximum] of [["staggerMs", 80, 250], ["summaryDelayMs", 0, 600]]) {
+      const value = data.motion[key];
+      if (value !== undefined && (!knownNumber(value) || value < minimum || value > maximum)) throw new Error(`motion.${key} 須介於 ${minimum} 與 ${maximum} 毫秒。`);
+    }
   }
   if (!/^\d{4}$/.test(data.year)) throw new Error("year 須為四位數年份。");
   for (const key of ["start", "end"]) {
@@ -63,6 +75,9 @@ function validateData(data) {
     for (const value of Object.values(post.metrics ?? {})) {
       if (value != null && !knownNumber(value)) throw new Error("貼文數字請填非負數字，未知值填 null。");
     }
+    if (post.highlights != null && (!Array.isArray(post.highlights) || post.highlights.length > 2 || new Set(post.highlights).size !== post.highlights.length || post.highlights.some(key => !Object.hasOwn(metricLabels, key) || !knownNumber(post.metrics?.[key])))) {
+      throw new Error("highlights 最多填兩個有數字的指標：views、likes、replies、reposts 或 quotes。");
+    }
   }
   for (const moment of data.moments) {
     if (!moment || typeof moment.title !== "string" || typeof moment.date !== "string") throw new Error("其他貼文須提供 title 與 date。");
@@ -85,10 +100,30 @@ function page(title, content) {
   </section>`;
 }
 
-function metricRows(metrics) {
-  return Object.entries(metricLabels)
+function metricIcon(key) {
+  const shapes = {
+    likes: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
+    replies: '<path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.1A8.5 8.5 0 1 1 21 11.5Z"/>',
+    reposts: '<g><path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14"/></g><g><path d="m7 22-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/></g>',
+    views: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    quotes: '<path d="M10 7H4v6h6V7Zm10 0h-6v6h6V7ZM10 13c0 3-2 4-4 4m14-4c0 3-2 4-4 4"/>'
+  };
+  return `<svg class="metric-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${shapes[key]}</svg>`;
+}
+
+function metricRows(metrics, highlights = []) {
+  const entries = Object.entries(metricLabels);
+  entries.sort(([a], [b]) => {
+    const rank = key => highlights.includes(key) ? highlights.indexOf(key) : highlights.length + Object.keys(metricLabels).indexOf(key);
+    return rank(a) - rank(b);
+  });
+  return entries
     .filter(([key]) => knownNumber(metrics[key]))
-    .map(([key, label]) => `<div><dt>${label}</dt><dd>${numberFormat.format(metrics[key])}</dd></div>`).join("");
+    .map(([key, label]) => `<div data-metric="${key}"${highlights.includes(key) ? ' data-highlight' : ""}><dt>${metricIcon(key)}${label}</dt><dd class="metric-value">${numberFormat.format(metrics[key])}</dd></div>`).join("");
+}
+
+function shareCaption() {
+  return recap.shareCaption ?? `這是我的 ${recap.year} Threads 回顧。你看過裡面的哪一篇？`;
 }
 
 function totalStats() {
@@ -106,7 +141,10 @@ function nonFollowerPercent() {
 
 function render(data) {
   recap = validateData(data);
-  noteObserver?.disconnect();
+  motion?.destroy();
+  motion = RecapMotion.create(recap.motion ?? undefined);
+  shareFile = null;
+  document.documentElement.dataset.motionStyle = recap.motion?.style ?? "playful";
   const name = escapeHtml(recap.profile.name);
   const handle = recap.profile.handle ? `@${escapeHtml(recap.profile.handle.replace(/^@/, ""))}` : "";
   const period = `${escapeHtml(recap.period.start)}–${escapeHtml(recap.period.end)}`;
@@ -162,7 +200,7 @@ function render(data) {
       </div>
       </header>
       <p class="tpost-body">${escapeHtml(post.text)}</p>
-      <dl class="post-metrics">${metricRows(post.metrics ?? {})}</dl>${post.date ? `<div class="tpost-meta">
+      <dl class="post-metrics">${metricRows(post.metrics ?? {}, post.highlights ?? [])}</dl>${post.date ? `<div class="tpost-meta">
       <time>${escapeHtml(post.date)}</time>
       </div>` : ""}</article>`));
   }
@@ -185,9 +223,11 @@ function render(data) {
       <h2>把這一年分享出去</h2>
       <canvas class="share-card" id="sharePreview" width="1080" height="1350" role="img" aria-label="${escapeHtml(recap.year)} 年度回顧圖卡，${escapeHtml(stats.filter(([value]) => knownNumber(value)).map(([value, label]) => label + numberFormat.format(value)).join('，'))}">
       </canvas>
+      ${shareCaption() ? `<p class="share-caption">${escapeHtml(shareCaption())}</p>` : ""}
+      ${recap.shareHint !== "" ? `<p class="share-hint">${escapeHtml(recap.shareHint ?? "貼到 Threads 或 IG 限時動態")}</p>` : ""}
       <div class="share-actions">
       <button class="btn primary" id="downloadCard" type="button">下載圖卡</button>
-      <button class="btn" id="copySummary" type="button">複製摘要</button>
+      <button class="btn" id="copySummary" type="button">複製文案</button>
       <textarea id="copyFallback" aria-label="摘要文字" rows="5" readonly hidden>
       </textarea>
       </div>
@@ -200,20 +240,19 @@ function render(data) {
   document.documentElement.classList.add("js");
   navigation.hidden = false;
   current = 0;
-  const note = stage.querySelector(".story-note");
-  if (note && !matchMedia("(prefers-reduced-motion: reduce)").matches && "IntersectionObserver" in window) {
-    note.classList.add("pending");
-    noteObserver = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        note.classList.remove("pending");
-        note.classList.add("revealed");
-        noteObserver.disconnect();
-      }
-    }, {root: note.closest(".page"), threshold: 0.15});
-  }
-  document.getElementById("downloadCard").addEventListener("click", downloadCard);
+  document.getElementById("downloadCard").addEventListener("click", shareCard);
   document.getElementById("copySummary").addEventListener("click", copySummary);
   renderCard();
+  const canvas = document.getElementById("sharePreview");
+  const button = document.getElementById("downloadCard");
+  canvas.toBlob(blob => {
+    if (!blob || !canvas.isConnected) return;
+    const file = new File([blob], `threads-wrapped-${recap.year}.png`, {type: "image/png"});
+    if (navigator.share && navigator.canShare?.({files: [file]})) {
+      shareFile = file;
+      button.textContent = "分享圖卡";
+    }
+  }, "image/png");
   go(0);
 }
 
@@ -232,8 +271,7 @@ function go(index) {
   const last = current === pages.length - 1;
   next.textContent = last ? "回到第一頁" : "下一頁";
   next.classList.toggle("primary", !last);
-  const note = pages[current].querySelector(".story-note.pending");
-  if (note && noteObserver) noteObserver.observe(note);
+  motion.enter(pages[current]);
 }
 
 function showToast(message) {
@@ -245,7 +283,7 @@ function showToast(message) {
 }
 
 async function copySummary() {
-  const lines = [`我的 ${recap.year} Threads 年度回顧`, `${recap.period.start}–${recap.period.end}`];
+  const lines = [shareCaption() || `我的 ${recap.year} Threads 年度回顧`, `${recap.period.start}–${recap.period.end}`];
   for (const [value, label] of totalStats()) {
     if (knownNumber(value)) lines.push(`${label} ${numberFormat.format(value)}`);
   }
@@ -256,14 +294,14 @@ async function copySummary() {
   try {
     await navigator.clipboard.writeText(text);
     field.hidden = true;
-    showToast("摘要已複製");
+    showToast("文案已複製");
     return;
   } catch {
     field.value = text;
     field.hidden = false;
     field.focus();
     field.select();
-    showToast("請手動複製已選取的摘要");
+    showToast("請手動複製已選取的文案");
   }
 }
 
@@ -300,6 +338,18 @@ function renderCard() {
   if (percent !== null) {
     context.font = '500 38px system-ui, sans-serif';
     context.fillText(`${percent.toFixed(1)}% 的瀏覽來自非追蹤者`, 90, 1275, 900);
+  }
+}
+
+async function shareCard() {
+  if (!shareFile || !navigator.share) return downloadCard();
+  try {
+    await navigator.share({files: [shareFile], title: `${recap.year} Threads Wrapped`, text: shareCaption()});
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    shareFile = null;
+    document.getElementById("downloadCard").textContent = "下載圖卡";
+    showToast("分享失敗，請下載圖卡後分享");
   }
 }
 

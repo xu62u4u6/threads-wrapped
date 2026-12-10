@@ -4,6 +4,9 @@
   "profile": {"name": "示範作者", "handle": "your_handle"},
   "period": {"start": "2026-01-01", "end": "2026-12-10"},
   "coverLine": "今年，你的貼文被看了 36 萬次。",
+  "motion": {"style": "playful", "staggerMs": 160, "summaryDelayMs": 300},
+  "shareCaption": "這是我的 2026 Threads 回顧。你看過裡面的哪一篇？",
+  "shareHint": "貼到 Threads 或 IG 限時動態",
   "totals": {"views": 360000, "likes": 7200, "replies": 600, "reposts": 410, "quotes": 40},
   "nonFollowerViews": 324000,
   "monthlyLikes": [
@@ -18,6 +21,7 @@
     {
       "title": "忘記帶傘的一天",
       "reason": "示範貼文，最多人轉發。",
+      "highlights": ["likes", "reposts"],
       "text": "出門前查了三次天氣。\n然後把傘忘在查天氣的那張桌上。",
       "date": "2026-05-18",
       "metrics": {"views": 62000, "likes": 1500, "replies": 80, "reposts": 120, "quotes": 5}
@@ -25,6 +29,7 @@
     {
       "title": "週末的待辦清單",
       "reason": "示範貼文，瀏覽最多。",
+      "highlights": ["views"],
       "text": "週末列了十件要做的事。\n完成了一件。\n那件叫「列清單」。",
       "date": "2026-07-06",
       "metrics": {"views": 80000, "likes": 1100, "replies": 65, "reposts": 50, "quotes": 4}
@@ -32,6 +37,7 @@
     {
       "title": "便當店的新菜單",
       "reason": "示範貼文，最多人回覆。",
+      "highlights": ["replies"],
       "text": "便當店老闆問我怎麼每天都點一樣的。\n我也想問他怎麼每天都記得。",
       "date": "2026-09-12",
       "metrics": {"views": 28000, "likes": 560, "replies": 120, "reposts": 20, "quotes": null}

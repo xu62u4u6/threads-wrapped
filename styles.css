@@ -124,10 +124,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
   .tl p{margin:0;font-size:14.5px;color:var(--ink-2)}
   .tl p b{color:var(--ink)}
 
-  .story-note{margin:24px 0 0;padding-top:18px;border-top:1px solid var(--line);font-size:17px;line-height:1.8;color:var(--ink-2)}
-  .story-note.pending{opacity:0}
-  .story-note.revealed{animation:story-arrive .22s ease-out}
-  @keyframes story-arrive{from{opacity:0}to{opacity:1}}
+  .story-note{margin:28px 0 0;font-size:17px;line-height:1.8;color:var(--ink-2)}
 
   /* Audience */
   .aud-highlights{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0 0 16px}
@@ -144,7 +141,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
   /* Share */
   .share-content{width:100%;max-width:360px;margin:0 auto;text-align:center}
   .share-content h2{margin-bottom:18px}
-  .share-card{display:block;width:clamp(176px,calc((100dvh - 340px)*.8),320px);max-width:100%;height:auto;aspect-ratio:4/5;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#0c0a09}
+  .share-card{display:block;width:clamp(160px,calc((100dvh - 420px)*.8),300px);max-width:100%;height:auto;aspect-ratio:4/5;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:#0c0a09}
   .share-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:320px;margin:16px auto 0}
   .share-actions .btn{padding:10px 12px}
   .share-actions .btn:not(.primary){border-color:transparent;background:transparent;text-decoration:underline;text-underline-offset:4px}
@@ -172,4 +169,20 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 .bar-lab{white-space:nowrap}
 .aud{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
 #toast{width:max-content;max-width:calc(100vw - 32px);white-space:normal;text-align:center;border-radius:12px}
-@media(max-height:740px){.share-card{width:clamp(160px,calc((100dvh - 360px)*.8),320px)}}
+/* Content-led motion; static highlights also work with motion disabled. */
+:root{--metric-like:#be123c;--metric-repost:#047857;--metric-view:#1d4ed8}
+@media(prefers-color-scheme:dark){:root{--metric-like:#fb7185;--metric-repost:#6ee7b7;--metric-view:#93c5fd}}
+.metric-icon{display:inline-block;width:20px;height:20px;flex:none;vertical-align:middle;transform-origin:center;overflow:visible}
+.metric-icon g{transform-box:fill-box;transform-origin:center}
+.metric-value{display:inline-block;transform-origin:left center}
+.post-metrics dt{display:flex;align-items:center;gap:6px}
+[data-highlight]{color:var(--ink)}
+[data-highlight] dt{color:inherit;font-weight:700}
+[data-highlight][data-metric="likes"]{color:var(--metric-like)}
+[data-highlight][data-metric="reposts"]{color:var(--metric-repost)}
+[data-highlight][data-metric="views"]{color:var(--metric-view)}
+.motion-pending{opacity:0}
+.share-caption{margin:16px auto 0;max-width:300px;font-size:15px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere}
+.share-hint{margin:6px auto 0;font-size:13px;color:var(--muted);text-align:left;max-width:300px}
+[data-motion-style="off"] *{animation:none!important;transition:none!important}
+@media(prefers-reduced-motion:reduce){.motion-pending{opacity:1}}
