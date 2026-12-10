@@ -34,7 +34,7 @@ function validateData(data) {
   for (const key of ["coverLine", "observation"]) {
     if (data[key] != null && typeof data[key] !== "string") throw new Error(`${key} 須為文字。`);
   }
-  for (const key of ["shareCaption", "shareHint"]) {
+  for (const key of ["shareCaption"]) {
     if (data[key] != null && typeof data[key] !== "string") throw new Error(`${key} 須為文字。`);
   }
   if (data.motion != null) {
@@ -162,8 +162,9 @@ function render(data) {
     </div></section>`
   ];
   const stats = totalStats();
+  // Total views, when known, is the one huge number; the rest sit smaller in a row below it.
   const statCards = stats.filter(([value]) => knownNumber(value)).map(([value, label]) => `
-    <div class="stat">
+    <div class="stat${label === "總瀏覽次數" ? " hero-stat" : ""}">
       <div class="num">${numberFormat.format(value)}</div><div class="lab">${label}</div>
     </div>`).join("");
   if (statCards) sections.push(page("今年的總成績", `<div class="bigstats">${statCards}</div>`));
@@ -228,8 +229,6 @@ function render(data) {
       <h2>把這一年分享出去</h2>
       <canvas class="share-card" id="sharePreview" width="1080" height="1350" role="img" aria-label="${escapeHtml(recap.year)} 年度回顧圖卡，${escapeHtml(stats.filter(([value]) => knownNumber(value)).map(([value, label]) => label + numberFormat.format(value)).join('，'))}">
       </canvas>
-      ${shareCaption() ? `<p class="share-caption">${escapeHtml(shareCaption())}</p>` : ""}
-      ${recap.shareHint !== "" ? `<p class="share-hint">${escapeHtml(recap.shareHint ?? "貼到 Threads 或 IG 限時動態")}</p>` : ""}
       <div class="share-actions">
       <button class="btn primary" id="downloadCard" type="button">下載圖卡</button>
       <button class="btn" id="copySummary" type="button">複製文案</button>
@@ -261,6 +260,13 @@ function render(data) {
   go(0);
 }
 
+// Solid triangles for previous/next; the restart arrow uses a thicker stroke to match their weight.
+const navIcons = {
+  previous: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M16 5 7 12l9 7Z"/></svg>',
+  next: '<svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l9 7-9 7Z"/></svg>',
+  restart: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 3.5v5h5"/></svg>'
+};
+
 function go(index) {
   if (!pages.length) return;
   current = Math.max(0, Math.min(pages.length - 1, index));
@@ -274,8 +280,10 @@ function go(index) {
   counter.textContent = `第 ${current + 1} / ${pages.length} 頁`;
   previous.disabled = current === 0;
   const last = current === pages.length - 1;
-  next.textContent = last ? "回到第一頁" : "下一頁";
-  next.classList.toggle("primary", !last);
+  next.innerHTML = last ? navIcons.restart : navIcons.next;
+  next.setAttribute("aria-label", last ? "回到第一頁" : "下一頁");
+  // Let the page slide without the star canvas repainting underneath.
+  window.skyQuietUntil = performance.now() + 520;
   motion.enter(pages[current]);
 }
 
@@ -426,21 +434,24 @@ function smoothstep(edge0, edge1, value) {
   return t * t * (3 - 2 * t);
 }
 
-// Builds the nebula at half resolution: warped clouds inside a band rising from the bottom left,
-// darker dust lanes, blue-to-violet color drift, and grain that is strongest where the cloud is bright.
-// Drawing it scaled up softens the edges into a frosted haze.
+// Deep blue, mid blue and the near-white glow of the brightest cores.
+const NEBULA_PALETTE = [[14, 38, 108], [46, 108, 210], [214, 232, 255]];
+
+// Builds the nebula at half resolution. Like recap: clouds are lit by two soft glows beside the content,
+// their brightest cores heat toward white, and a blurred copy added on top makes them glow.
 function makeNebula(width, height, seed) {
   const w = Math.ceil(width / 2);
   const h = Math.ceil(height / 2);
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const context = canvas.getContext("2d");
-  const image = context.createImageData(w, h);
+  const raw = document.createElement("canvas");
+  raw.width = w;
+  raw.height = h;
+  const rawContext = raw.getContext("2d");
+  const image = rawContext.createImageData(w, h);
   const pixels = image.data;
   const noise = valueNoise(seed);
   const random = seededRandom(seed + 7);
-  const unit = 4.5 / Math.hypot(w, h);
+  const unit = 3.2 / Math.min(w, h);
+  const [deep, mid, glow] = NEBULA_PALETTE;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       const px = x * unit;
@@ -449,23 +460,38 @@ function makeNebula(width, height, seed) {
       const warpY = fbm(noise, px + 8.3, py + 2.8);
       const cloud = fbm(noise, px + 1.8 * warpX, py + 1.8 * warpY);
       const lane = fbm(noise, px * 2.4 + 5.2, py * 2.4 + 1.3);
-      const offset = (y - h * (1.05 - .5 * (x / w + .1) / 1.15)) / (h * .32);
-      // Like recap's safeMask: the central oval where content sits keeps only a trace of nebula.
-      const oval = Math.hypot((x / w - .5) / .45, (y / h - .42) / .4);
-      const safe = .3 + .7 * smoothstep(.55, 1.1, oval);
-      // A higher threshold and a contrast curve send faint haze back to true black.
-      const density = smoothstep(.4, .82, cloud) ** 1.3 * Math.exp(-offset * offset) * (1 - .6 * smoothstep(.5, .72, lane)) * safe;
+      // Two soft light sources sit off the content column (lower left, upper right); their falloff is
+      // measured in short-side units so the glow keeps the same size on phones and wide screens.
+      const short = Math.min(w, h);
+      const lightA = Math.exp(-(((x - w * .1) / short) ** 2 + ((y - h * .95) / short) ** 2) / .28);
+      const lightB = Math.exp(-(((x - w * .92) / short) ** 2 + ((y - h * .08) / short) ** 2) / .2);
+      const light = Math.min(1, lightA + .8 * lightB);
+      const shape = smoothstep(.3, .78, cloud) * (1 - .5 * smoothstep(.5, .72, lane));
+      const density = shape * (.12 + .88 * light);
       const tint = smoothstep(.3, .7, fbm(noise, px * .6 + 11, py * .6 + 4));
-      const core = density ** 3 * .5;
+      const core = smoothstep(.35, .95, light) * smoothstep(.35, .8, cloud) * .75;
       const grain = (random() - .5) * density;
       const i = (y * w + x) * 4;
-      pixels[i] = 46 + 58 * tint + 110 * core + grain * 90;
-      pixels[i + 1] = 56 + 14 * tint + 82 * core + (random() - .5) * density * 70;
-      pixels[i + 2] = 178 + 24 * tint + 39 * core + (random() - .5) * density * 70;
-      pixels[i + 3] = 255 * Math.min(1, density * .26 + grain * .12);
+      for (let c = 0; c < 3; c++) {
+        const base = deep[c] + (mid[c] - deep[c]) * tint;
+        pixels[i + c] = base + (glow[c] - base) * core + (random() - .5) * density * 80;
+      }
+      pixels[i + 3] = 255 * Math.min(1, density * .55 + core * .35 + grain * .2);
     }
   }
-  context.putImageData(image, 0, 0);
+  rawContext.putImageData(image, 0, 0);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const context = canvas.getContext("2d");
+  context.drawImage(raw, 0, 0);
+  // Bloom: a blurred copy added with "lighter" (skipped where canvas filters are unsupported).
+  if ("filter" in context) {
+    context.globalCompositeOperation = "lighter";
+    context.globalAlpha = .5;
+    context.filter = `blur(${Math.round(Math.min(w, h) / 40)}px)`;
+    context.drawImage(raw, 0, 0);
+  }
   return canvas;
 }
 
@@ -483,14 +509,14 @@ function addGrain(context, width, height, amount) {
   context.putImageData(image, 0, 0);
 }
 
-// The nebula and still stars are built once per size. Each frame drifts the nebula slowly
-// and redraws only the twinkling stars.
+// The nebula is drawn once into its own canvas and drifted by CSS, so the drift costs no repaint. This canvas
+// only redraws the twinkling stars (about 30 fps) and pauses while a page is sliding.
 function startSky() {
   const canvas = document.getElementById("sky");
   const context = canvas.getContext("2d");
+  const nebulaCanvas = document.getElementById("nebula");
   const starLayer = document.createElement("canvas");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let nebula;
   let twinkling = [];
   let ratio = 1;
   let lastFrame = 0;
@@ -501,7 +527,10 @@ function startSky() {
     canvas.width = starLayer.width = innerWidth * ratio;
     canvas.height = starLayer.height = innerHeight * ratio;
     // 10% larger than the screen so the drift never shows an edge.
-    nebula = makeNebula(innerWidth * 1.1, innerHeight * 1.1, 2026);
+    const cloud = makeNebula(innerWidth * 1.1, innerHeight * 1.1, 2026);
+    nebulaCanvas.width = cloud.width;
+    nebulaCanvas.height = cloud.height;
+    nebulaCanvas.getContext("2d").drawImage(cloud, 0, 0);
     const layer = starLayer.getContext("2d");
     layer.setTransform(ratio, 0, 0, ratio, 0, 0);
     const stars = makeStars(innerWidth, innerHeight, 2026);
@@ -512,22 +541,14 @@ function startSky() {
   function frame(now) {
     requestAnimationFrame(frame);
     const still = reduced.matches || document.documentElement.dataset.motionStyle === "off";
-    if (still ? stillDrawn : now - lastFrame < 33) return;
+    if (still ? stillDrawn : now - lastFrame < 33 || now < (window.skyQuietUntil || 0)) return;
     lastFrame = now;
     stillDrawn = still;
-    const time = still ? 0 : now / 1000;
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    // One slow loop takes about three to four minutes.
-    const driftX = innerWidth * (-.05 + .035 * Math.sin(time * .031));
-    const driftY = innerHeight * (-.05 + .03 * Math.cos(time * .023));
-    context.imageSmoothingQuality = "high";
-    context.drawImage(nebula, driftX, driftY, innerWidth * 1.1, innerHeight * 1.1);
-    context.setTransform(1, 0, 0, 1, 0, 0);
     context.drawImage(starLayer, 0, 0);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    twinkling.forEach(star => drawStar(context, star, 1, twinkleAt(star, still ? null : time), true));
+    twinkling.forEach(star => drawStar(context, star, 1, twinkleAt(star, still ? null : now / 1000), true));
   }
   addEventListener("resize", () => {
     clearTimeout(resizeTimer);
@@ -603,6 +624,7 @@ function downloadCard() {
   }, "image/png");
 }
 
+previous.innerHTML = navIcons.previous;
 previous.addEventListener("click", () => go(current - 1));
 next.addEventListener("click", () => go(current === pages.length - 1 ? 0 : current + 1));
 document.addEventListener("keydown", event => {
