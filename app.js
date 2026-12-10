@@ -385,60 +385,88 @@ function drawStar(context, star, scale, glow, spikes) {
   }
 }
 
-function valueNoise(random) {
-  const grid = Array.from({length: 64}, () => random());
-  const at = (x, y) => grid[(x & 7) + (y & 7) * 8];
+// Hash-based value noise: smooth, non-repeating and the same for the same seed.
+function valueNoise(seed) {
+  const hash = (x, y) => {
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 982451653) | 0;
+    h = Math.imul(h ^ h >>> 13, 1274126177);
+    return ((h ^ h >>> 16) >>> 0) / 4294967296;
+  };
   return (x, y) => {
     const ix = Math.floor(x);
     const iy = Math.floor(y);
     const sx = (x - ix) ** 2 * (3 - 2 * (x - ix));
     const sy = (y - iy) ** 2 * (3 - 2 * (y - iy));
-    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx;
-    const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx;
+    const top = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * sx;
+    const bottom = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * sx;
     return top + (bottom - top) * sy;
   };
 }
 
-// A faint indigo-violet band rising from the bottom left, filled with sparse dust.
-function paintNebula(context, width, height, scale, seed) {
-  const random = seededRandom(seed + 1);
-  const noise = valueNoise(random);
-  const span = Math.hypot(width, height);
-  const bandY = x => height * (1.05 - .5 * (x / width + .1) / 1.15);
-  const hues = [[78, 64, 178], [116, 72, 186], [54, 82, 182]];
-  context.globalCompositeOperation = "lighter";
-  for (let i = 0; i < 26; i++) {
-    const x = width * (-.1 + 1.15 * random());
-    const y = bandY(x) + (random() - .5) * height * .18;
-    const radius = span * (.08 + random() * .16);
-    const [red, green, blue] = hues[i % 3];
-    const cloud = context.createRadialGradient(x, y, 0, x, y, radius);
-    cloud.addColorStop(0, `rgba(${red},${green},${blue},${.022 + random() * .03})`);
-    cloud.addColorStop(1, `rgba(${red},${green},${blue},0)`);
-    context.fillStyle = cloud;
-    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+// Four noise layers from large to small give clouds their wisps.
+function fbm(noise, x, y) {
+  let value = 0;
+  let amplitude = .5;
+  for (let i = 0; i < 4; i++) {
+    value += amplitude * noise(x, y);
+    x = x * 2.03 + 17.3;
+    y = y * 2.03 + 9.1;
+    amplitude *= .5;
   }
-  const candidates = Math.round(width * height / (55 * scale * scale));
-  for (let i = 0; i < candidates; i++) {
-    const x = random() * width;
-    const y = random() * height;
-    const distance = (y - bandY(x)) / (height * .28);
-    const density = Math.exp(-distance * distance) * (.35 + .65 * noise(x / width * 6, y / height * 6));
-    if (random() > density) continue;
-    context.fillStyle = `rgba(200,190,255,${.05 + random() * .12})`;
-    const size = (random() < .9 ? .6 : 1.1) * scale;
-    context.fillRect(x, y, size, size);
-  }
-  context.globalCompositeOperation = "source-over";
+  return value;
 }
 
-// Grain follows brightness: almost invisible in empty space, visible inside the nebula.
+function smoothstep(edge0, edge1, value) {
+  const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+// Builds the nebula at half resolution: warped clouds inside a band rising from the bottom left,
+// darker dust lanes, blue-to-violet color drift, and grain that is strongest where the cloud is bright.
+// Drawing it scaled up softens the edges into a frosted haze.
+function makeNebula(width, height, seed) {
+  const w = Math.ceil(width / 2);
+  const h = Math.ceil(height / 2);
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const context = canvas.getContext("2d");
+  const image = context.createImageData(w, h);
+  const pixels = image.data;
+  const noise = valueNoise(seed);
+  const random = seededRandom(seed + 7);
+  const unit = 4.5 / Math.hypot(w, h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const px = x * unit;
+      const py = y * unit;
+      const warpX = fbm(noise, px + 3.1, py + 1.7);
+      const warpY = fbm(noise, px + 8.3, py + 2.8);
+      const cloud = fbm(noise, px + 1.8 * warpX, py + 1.8 * warpY);
+      const lane = fbm(noise, px * 2.4 + 5.2, py * 2.4 + 1.3);
+      const offset = (y - h * (1.05 - .5 * (x / w + .1) / 1.15)) / (h * .32);
+      const density = smoothstep(.3, .78, cloud) * Math.exp(-offset * offset) * (1 - .6 * smoothstep(.5, .72, lane));
+      const tint = smoothstep(.3, .7, fbm(noise, px * .6 + 11, py * .6 + 4));
+      const core = density ** 3 * .5;
+      const grain = (random() - .5) * density;
+      const i = (y * w + x) * 4;
+      pixels[i] = 46 + 58 * tint + 110 * core + grain * 90;
+      pixels[i + 1] = 56 + 14 * tint + 82 * core + (random() - .5) * density * 70;
+      pixels[i + 2] = 178 + 24 * tint + 39 * core + (random() - .5) * density * 70;
+      pixels[i + 3] = 255 * Math.min(1, density * .26 + grain * .12);
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return canvas;
+}
+
+// Card grain: a light layer everywhere, stronger inside the nebula.
 function addGrain(context, width, height, amount) {
   const image = context.getImageData(0, 0, width, height);
   const pixels = image.data;
   for (let i = 0; i < pixels.length; i += 4) {
     const light = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 765;
-    const noise = (Math.random() - .5) * amount * (.25 + light * 3);
+    const noise = (Math.random() - .5) * amount * (.5 + light * 3);
     pixels[i] += noise;
     pixels[i + 1] += noise;
     pixels[i + 2] += noise;
@@ -446,23 +474,27 @@ function addGrain(context, width, height, amount) {
   context.putImageData(image, 0, 0);
 }
 
-// The nebula and still stars are painted once; each frame only redraws the twinkling stars.
+// The nebula and still stars are built once per size. Each frame drifts the nebula slowly
+// and redraws only the twinkling stars.
 function startSky() {
   const canvas = document.getElementById("sky");
   const context = canvas.getContext("2d");
-  const backdrop = document.createElement("canvas");
+  const starLayer = document.createElement("canvas");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let nebula;
   let twinkling = [];
   let ratio = 1;
   let lastFrame = 0;
   let stillDrawn = false;
-  function resize() {
+  let resizeTimer;
+  function build() {
     ratio = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = backdrop.width = innerWidth * ratio;
-    canvas.height = backdrop.height = innerHeight * ratio;
-    const layer = backdrop.getContext("2d");
+    canvas.width = starLayer.width = innerWidth * ratio;
+    canvas.height = starLayer.height = innerHeight * ratio;
+    // 10% larger than the screen so the drift never shows an edge.
+    nebula = makeNebula(innerWidth * 1.1, innerHeight * 1.1, 2026);
+    const layer = starLayer.getContext("2d");
     layer.setTransform(ratio, 0, 0, ratio, 0, 0);
-    paintNebula(layer, innerWidth, innerHeight, 1, 2026);
     const stars = makeStars(innerWidth, innerHeight, 2026);
     stars.filter(star => !star.twinkles).forEach(star => drawStar(layer, star, 1, 1, true));
     twinkling = stars.filter(star => star.twinkles);
@@ -474,16 +506,26 @@ function startSky() {
     if (still ? stillDrawn : now - lastFrame < 33) return;
     lastFrame = now;
     stillDrawn = still;
+    const time = still ? 0 : now / 1000;
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(backdrop, 0, 0);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    const time = still ? null : now / 1000;
-    twinkling.forEach(star => drawStar(context, star, 1, twinkleAt(star, time), true));
+    // One slow loop takes about three to four minutes.
+    const driftX = innerWidth * (-.05 + .035 * Math.sin(time * .031));
+    const driftY = innerHeight * (-.05 + .03 * Math.cos(time * .023));
+    context.imageSmoothingQuality = "high";
+    context.drawImage(nebula, driftX, driftY, innerWidth * 1.1, innerHeight * 1.1);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.drawImage(starLayer, 0, 0);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    twinkling.forEach(star => drawStar(context, star, 1, twinkleAt(star, still ? null : time), true));
   }
-  addEventListener("resize", resize);
+  addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(build, 200);
+  });
   reduced.addEventListener("change", () => { stillDrawn = false; });
-  resize();
+  build();
   requestAnimationFrame(frame);
 }
 
@@ -492,8 +534,9 @@ function renderCard() {
   const context = canvas.getContext("2d");
   context.fillStyle = "#05060c";
   context.fillRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(makeNebula(canvas.width, canvas.height, 2026), 0, 0, canvas.width, canvas.height);
   // Card stars skip spikes so they never cross the text.
-  paintNebula(context, canvas.width, canvas.height, 2.5, 2026);
   makeStars(canvas.width / 2.5, canvas.height / 2.5, 2026).forEach(star => drawStar(context, star, 2.5, 1, false));
   addGrain(context, canvas.width, canvas.height, 22);
   context.fillStyle = "#a8a29e";
