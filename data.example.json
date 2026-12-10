@@ -1,0 +1,49 @@
+{
+  "sample": true,
+  "year": "2026",
+  "profile": {"name": "示範作者", "handle": "your_handle"},
+  "period": {"start": "2026-01-01", "end": "2026-12-10"},
+  "coverLine": "今年，你的貼文被看了 36 萬次。",
+  "totals": {"views": 360000, "likes": 7200, "replies": 600, "reposts": 410, "quotes": 40},
+  "nonFollowerViews": 324000,
+  "monthlyLikes": [
+    {"month": 1, "likes": 120}, {"month": 2, "likes": 420},
+    {"month": 3, "likes": 340}, {"month": 4, "likes": 260},
+    {"month": 5, "likes": 1800}, {"month": 6, "likes": 640},
+    {"month": 7, "likes": 1340}, {"month": 8, "likes": 760},
+    {"month": 9, "likes": 620}, {"month": 10, "likes": 440},
+    {"month": 11, "likes": 360}
+  ],
+  "featuredPosts": [
+    {
+      "title": "忘記帶傘的一天",
+      "reason": "示範貼文，最多人轉發。",
+      "text": "出門前查了三次天氣。\n然後把傘忘在查天氣的那張桌上。",
+      "date": "2026-05-18",
+      "metrics": {"views": 62000, "likes": 1500, "replies": 80, "reposts": 120, "quotes": 5}
+    },
+    {
+      "title": "週末的待辦清單",
+      "reason": "示範貼文，瀏覽最多。",
+      "text": "週末列了十件要做的事。\n完成了一件。\n那件叫「列清單」。",
+      "date": "2026-07-06",
+      "metrics": {"views": 80000, "likes": 1100, "replies": 65, "reposts": 50, "quotes": 4}
+    },
+    {
+      "title": "便當店的新菜單",
+      "reason": "示範貼文，最多人回覆。",
+      "text": "便當店老闆問我怎麼每天都點一樣的。\n我也想問他怎麼每天都記得。",
+      "date": "2026-09-12",
+      "metrics": {"views": 28000, "likes": 560, "replies": 120, "reposts": 20, "quotes": null}
+    }
+  ],
+  "moments": [
+    {"date": "2026-03-08", "title": "整理書桌", "detail": "示範紀錄，第一次有人分享這個系列。"},
+    {"date": "2026-10-14", "title": "下班後的一頓飯", "detail": "示範紀錄，讀者留言聊起各自的晚餐。"}
+  ],
+  "observation": "這幾篇都從生活裡的小事開始，有時把笑點留到最後一句，有時就一句話講完。",
+  "audience": [
+    {"title": "年齡", "rows": [{"label": "25–34 歲", "percent": 55}, {"label": "35–44 歲", "percent": 25}, {"label": "其他", "percent": 20}]},
+    {"title": "地區", "rows": [{"label": "台灣", "percent": 80}, {"label": "其他", "percent": 20}]}
+  ]
+}

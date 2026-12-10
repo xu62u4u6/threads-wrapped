@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Threads Wrapped</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <main class="deck">
+    <header class="deck-head">
+      <div class="segments" id="segments" aria-hidden="true"></div>
+      <div class="head-row">
+        <span class="brand" id="brand">Threads Wrapped</span>
+        <span class="counter" id="counter" aria-live="polite"></span>
+        <label class="import-control">載入資料<input id="dataFile" type="file" accept=".json,application/json"></label>
+      </div>
+    </header>
+    <div class="stage" id="stage"><p id="loadStatus" role="status">正在讀取回顧。</p></div>
+    <nav class="deck-nav" aria-label="翻頁" hidden>
+      <button class="nav-btn" id="prevBtn" type="button">上一頁</button>
+      <button class="nav-btn primary" id="nextBtn" type="button">下一頁</button>
+    </nav>
+  </main>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
