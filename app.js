@@ -315,50 +315,130 @@ function seededRandom(seed) {
   };
 }
 
+// Tints follow star color temperature: mostly warm white, some blue-white. Last value is the share.
+const starTints = [[255, 244, 232, .34], [255, 233, 200, .2], [255, 214, 178, .12], [242, 245, 255, .19], [205, 219, 255, .15]];
+
+function pickTint(random) {
+  let roll = random();
+  for (const tint of starTints) {
+    roll -= tint[3];
+    if (roll <= 0) return tint;
+  }
+  return starTints[0];
+}
+
 function makeStars(width, height, seed) {
   const random = seededRandom(seed);
-  return Array.from({length: Math.round(width * height / 4200)}, () => {
-    const bright = random() < .07;
+  return Array.from({length: Math.round(width * height / 2600)}, () => {
+    const level = random() ** 3; // Most stars are faint; only a few are bright.
+    const [red, green, blue] = pickTint(random);
     return {
-      x: random() * width, y: random() * height,
-      r: bright ? 1.1 + random() * .9 : .3 + random() * .7,
-      base: bright ? .75 + random() * .25 : .2 + random() * .55,
-      speed: .5 + random() * 1.5, phase: random() * Math.PI * 2, bright
+      x: random() * width, y: random() * height, level,
+      rgb: `${red},${green},${blue}`,
+      r: .35 + level * 1.25,
+      twinkles: random() < .35,
+      speed: .25 + random() * .7, phase: random() * Math.PI * 2
     };
   });
 }
 
-// time === null draws a still sky (reduced motion and the share card).
-function drawStars(context, stars, time, scale) {
-  context.fillStyle = "#fff";
-  context.strokeStyle = "#fff";
-  for (const star of stars) {
-    const twinkle = time === null ? 1 : .5 + .5 * Math.sin(time * star.speed + star.phase);
-    const radius = star.r * scale;
-    context.globalAlpha = star.base * (star.bright ? .55 + .45 * twinkle : .35 + .65 * twinkle);
-    context.beginPath();
-    context.arc(star.x, star.y, radius, 0, Math.PI * 2);
-    context.fill();
-    if (!star.bright || twinkle < .55) continue;
-    // Bright stars flare into a thin cross when they peak.
-    const flare = radius * 7 * (twinkle - .55) / .45 + radius * 2;
-    context.globalAlpha *= .6;
-    context.lineWidth = scale * .6;
-    context.beginPath();
-    context.moveTo(star.x - flare, star.y);
-    context.lineTo(star.x + flare, star.y);
-    context.moveTo(star.x, star.y - flare);
-    context.lineTo(star.x, star.y + flare);
-    context.stroke();
-  }
-  context.globalAlpha = 1;
+// Returns 0.7–1.0: two mixed waves so the flicker is gentle and irregular.
+function twinkleAt(star, time) {
+  if (time === null || !star.twinkles) return 1;
+  const wave = .6 * Math.sin(time * star.speed + star.phase) + .4 * Math.sin(time * star.speed * 2.3 + star.phase * 1.7);
+  return .85 + .15 * wave;
 }
 
+function drawStar(context, star, scale, glow, spikes) {
+  const x = star.x * scale;
+  const y = star.y * scale;
+  const r = star.r * scale;
+  const alpha = (.18 + star.level * .82) * glow;
+  if (star.level > .35) {
+    const halo = context.createRadialGradient(x, y, 0, x, y, r * 5);
+    halo.addColorStop(0, `rgba(${star.rgb},${alpha * .45})`);
+    halo.addColorStop(.25, `rgba(${star.rgb},${alpha * .12})`);
+    halo.addColorStop(1, `rgba(${star.rgb},0)`);
+    context.fillStyle = halo;
+    context.fillRect(x - r * 5, y - r * 5, r * 10, r * 10);
+  }
+  context.fillStyle = `rgba(${star.rgb},${alpha})`;
+  context.beginPath();
+  context.arc(x, y, r * .7, 0, Math.PI * 2);
+  context.fill();
+  if (!spikes || star.level < .95) return;
+  // Only the brightest stars get spikes: thin, tapered and tilted the same way, like one telescope.
+  const length = r * (9 + 5 * (glow - .7) / .3);
+  for (let i = 0; i < 4; i++) {
+    const angle = .35 + i * Math.PI / 2;
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    const fade = context.createLinearGradient(x, y, x + dx * length, y + dy * length);
+    fade.addColorStop(0, `rgba(${star.rgb},${alpha * .35})`);
+    fade.addColorStop(1, `rgba(${star.rgb},0)`);
+    context.fillStyle = fade;
+    context.beginPath();
+    context.moveTo(x - dy * r * .35, y + dx * r * .35);
+    context.lineTo(x + dx * length, y + dy * length);
+    context.lineTo(x + dy * r * .35, y - dx * r * .35);
+    context.fill();
+  }
+}
+
+function valueNoise(random) {
+  const grid = Array.from({length: 64}, () => random());
+  const at = (x, y) => grid[(x & 7) + (y & 7) * 8];
+  return (x, y) => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const sx = (x - ix) ** 2 * (3 - 2 * (x - ix));
+    const sy = (y - iy) ** 2 * (3 - 2 * (y - iy));
+    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * sx;
+    const bottom = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * sx;
+    return top + (bottom - top) * sy;
+  };
+}
+
+// A faint indigo-violet band rising from the bottom left, filled with sparse dust.
+function paintNebula(context, width, height, scale, seed) {
+  const random = seededRandom(seed + 1);
+  const noise = valueNoise(random);
+  const span = Math.hypot(width, height);
+  const bandY = x => height * (1.05 - .5 * (x / width + .1) / 1.15);
+  const hues = [[78, 64, 178], [116, 72, 186], [54, 82, 182]];
+  context.globalCompositeOperation = "lighter";
+  for (let i = 0; i < 26; i++) {
+    const x = width * (-.1 + 1.15 * random());
+    const y = bandY(x) + (random() - .5) * height * .18;
+    const radius = span * (.08 + random() * .16);
+    const [red, green, blue] = hues[i % 3];
+    const cloud = context.createRadialGradient(x, y, 0, x, y, radius);
+    cloud.addColorStop(0, `rgba(${red},${green},${blue},${.022 + random() * .03})`);
+    cloud.addColorStop(1, `rgba(${red},${green},${blue},0)`);
+    context.fillStyle = cloud;
+    context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  const candidates = Math.round(width * height / (55 * scale * scale));
+  for (let i = 0; i < candidates; i++) {
+    const x = random() * width;
+    const y = random() * height;
+    const distance = (y - bandY(x)) / (height * .28);
+    const density = Math.exp(-distance * distance) * (.35 + .65 * noise(x / width * 6, y / height * 6));
+    if (random() > density) continue;
+    context.fillStyle = `rgba(200,190,255,${.05 + random() * .12})`;
+    const size = (random() < .9 ? .6 : 1.1) * scale;
+    context.fillRect(x, y, size, size);
+  }
+  context.globalCompositeOperation = "source-over";
+}
+
+// Grain follows brightness: almost invisible in empty space, visible inside the nebula.
 function addGrain(context, width, height, amount) {
   const image = context.getImageData(0, 0, width, height);
   const pixels = image.data;
   for (let i = 0; i < pixels.length; i += 4) {
-    const noise = (Math.random() - .5) * amount;
+    const light = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 765;
+    const noise = (Math.random() - .5) * amount * (.25 + light * 3);
     pixels[i] += noise;
     pixels[i + 1] += noise;
     pixels[i + 2] += noise;
@@ -366,19 +446,26 @@ function addGrain(context, width, height, amount) {
   context.putImageData(image, 0, 0);
 }
 
+// The nebula and still stars are painted once; each frame only redraws the twinkling stars.
 function startSky() {
   const canvas = document.getElementById("sky");
   const context = canvas.getContext("2d");
+  const backdrop = document.createElement("canvas");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let stars = [];
+  let twinkling = [];
+  let ratio = 1;
   let lastFrame = 0;
   let stillDrawn = false;
   function resize() {
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = innerWidth * ratio;
-    canvas.height = innerHeight * ratio;
-    context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    stars = makeStars(innerWidth, innerHeight, 2026);
+    ratio = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = backdrop.width = innerWidth * ratio;
+    canvas.height = backdrop.height = innerHeight * ratio;
+    const layer = backdrop.getContext("2d");
+    layer.setTransform(ratio, 0, 0, ratio, 0, 0);
+    paintNebula(layer, innerWidth, innerHeight, 1, 2026);
+    const stars = makeStars(innerWidth, innerHeight, 2026);
+    stars.filter(star => !star.twinkles).forEach(star => drawStar(layer, star, 1, 1, true));
+    twinkling = stars.filter(star => star.twinkles);
     stillDrawn = false;
   }
   function frame(now) {
@@ -387,8 +474,12 @@ function startSky() {
     if (still ? stillDrawn : now - lastFrame < 33) return;
     lastFrame = now;
     stillDrawn = still;
-    context.clearRect(0, 0, innerWidth, innerHeight);
-    drawStars(context, stars, still ? null : now / 1000, 1);
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(backdrop, 0, 0);
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const time = still ? null : now / 1000;
+    twinkling.forEach(star => drawStar(context, star, 1, twinkleAt(star, time), true));
   }
   addEventListener("resize", resize);
   reduced.addEventListener("change", () => { stillDrawn = false; });
@@ -401,8 +492,10 @@ function renderCard() {
   const context = canvas.getContext("2d");
   context.fillStyle = "#05060c";
   context.fillRect(0, 0, canvas.width, canvas.height);
-  drawStars(context, makeStars(canvas.width / 2.5, canvas.height / 2.5, 2026).map(star => ({...star, x: star.x * 2.5, y: star.y * 2.5})), null, 2.5);
-  addGrain(context, canvas.width, canvas.height, 18);
+  // Card stars skip spikes so they never cross the text.
+  paintNebula(context, canvas.width, canvas.height, 2.5, 2026);
+  makeStars(canvas.width / 2.5, canvas.height / 2.5, 2026).forEach(star => drawStar(context, star, 2.5, 1, false));
+  addGrain(context, canvas.width, canvas.height, 22);
   context.fillStyle = "#a8a29e";
   context.font = '700 34px system-ui, sans-serif';
   context.fillText(recap.sample ? "Threads Wrapped · 示範資料" : "Threads 年度回顧", 90, 150, 900);
