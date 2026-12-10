@@ -4,7 +4,7 @@
   "profile": {"name": "示範作者", "handle": "your_handle"},
   "period": {"start": "2026-01-01", "end": "2026-12-10"},
   "coverLine": "今年，你的貼文被看了 36 萬次。",
-  "motion": {"style": "playful", "staggerMs": 160, "summaryDelayMs": 300},
+  "motion": {"style": "playful", "staggerMs": 220, "summaryDelayMs": 300},
   "shareCaption": "這是我的 2026 Threads 回顧。你看過裡面的哪一篇？",
   "shareHint": "貼到 Threads 或 IG 限時動態",
   "totals": {"views": 360000, "likes": 7200, "replies": 600, "reposts": 410, "quotes": 40},

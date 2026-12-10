@@ -15,7 +15,7 @@
 4. monthlyLikes 只列有數字的月份。audience 填追蹤者的年齡、地區等比例，與瀏覽來源分開。
 5. observation 用一段自然的繁體中文，從這幾篇貼文整理出寫法與題材。每句提供新資訊，保留具體例子，刪掉重複數字、解釋版面的句子、勵志金句，以及「不是……而是……」「這意味著……」等套話。
 6. 每篇 featuredPosts 的 highlights 最多填兩個重點指標，按想強調的順序填 likes、reposts、views、replies 或 quotes。指標須在該篇 metrics 有數字，沒有重點就填 []。例如最多人轉發填 ["reposts"]，讚數和轉發都值得帶出填 ["likes", "reposts"]。只有完整比較資料或來源榜單才能寫「第一」或「最多」。
-7. motion 預設用 {"style":"playful","staggerMs":160,"summaryDelayMs":300}。想沉穩一點用 calm，關閉動態用 off；staggerMs 可填 80–250 毫秒，summaryDelayMs 可填 0–600 毫秒。保留原文完整呈現，笑點不拆成動畫。
+7. motion 預設用 {"style":"playful","staggerMs":220,"summaryDelayMs":300}。想沉穩一點用 calm，關閉動態用 off；staggerMs 可填 80–250 毫秒，summaryDelayMs 可填 0–600 毫秒。保留原文完整呈現，笑點不拆成動畫。
 8. shareCaption 用作者自己的口吻寫一段可以直接貼出去的分享文案；shareHint 簡短寫建議發布的地方，例如「貼到 Threads 或 IG 限時動態」。不需要時填空字串。
 
 寫完後逐項比對來源，確認數字、日期和原文分行正確。用詞採台灣習慣，中文句子用全形標點。程式欄位、網址和專有名詞照原樣保留。

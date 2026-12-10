@@ -181,6 +181,7 @@ button,[role="button"],select,summary,input:not([type="checkbox"],[type="radio"]
 [data-highlight][data-metric="likes"]{color:var(--metric-like)}
 [data-highlight][data-metric="reposts"]{color:var(--metric-repost)}
 [data-highlight][data-metric="views"]{color:var(--metric-view)}
+[data-highlight].highlight-waiting{color:var(--muted)}
 .motion-pending{opacity:0}
 .share-caption{margin:16px auto 0;max-width:300px;font-size:15px;line-height:1.65;text-align:left;white-space:pre-line;overflow-wrap:anywhere}
 .share-hint{margin:6px auto 0;font-size:13px;color:var(--muted);text-align:left;max-width:300px}

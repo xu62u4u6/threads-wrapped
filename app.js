@@ -402,7 +402,7 @@ document.getElementById("dataFile").addEventListener("change", async event => {
   event.target.value = "";
 });
 
-fetch("data.example.json").then(response => {
+fetch("data.example.json", {cache: "no-cache"}).then(response => {
   if (!response.ok) throw new Error("示範資料讀取失敗。");
   return response.json();
 }).then(data => {
