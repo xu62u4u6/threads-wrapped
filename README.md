@@ -4,6 +4,9 @@
 
 內附虛構示範資料，可以先看成品，再換上自己的內容。
 
+- [開啟線上示範](https://dionic.xyz/threads-wrapped/)
+- [觀看或下載 35 秒示範影片](https://dionic.xyz/threads-wrapped/docs/demo.mp4)
+
 <img src="docs/preview-mobile.png" width="260" alt="手機代表作頁">
 
 ![桌面分享頁](docs/preview-desktop.png)
